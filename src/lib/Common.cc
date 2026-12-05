@@ -2,6 +2,7 @@
 #include <llvm/IR/InstIterator.h>
 #include <llvm/IR/Instructions.h>
 #include <llvm/IR/Operator.h>
+#include <filesystem>
 #include <fstream>
 #include <regex>
 #include "Common.h"
@@ -22,6 +23,10 @@ bool trimPathSlash(string &path, int slash) {
 
 string getFileName(DILocation *Loc, DISubprogram *SP) {
 	string FN;
+	// If Linux was built out of tree, e.g., cd linux-source; make O=../linux-build,
+	// The below LLVM APIs somehow return "linux-source/<rela path>" which
+	// seems to be truncated from "../linux-source/<rela path>". However,
+	// the remaining stages of our pipeline assumes "<rela path>" only.
 	if (Loc)
 		FN = Loc->getFilename().str();
 	else if (SP)
@@ -31,14 +36,14 @@ string getFileName(DILocation *Loc, DISubprogram *SP) {
 
 	int slashToTrim = 2;
 	char *user = getlogin();
-	if (strstr(user, "kjlu")) {
+	// if (strstr(user, "<Your Username>")) {
 		slashToTrim = 0;
 		trimPathSlash(FN, slashToTrim);
 		FN = string(LINUX_SOURCE_KASE) + "/" + FN;
 		//FN = string(FIREFOX_SOURCE) + "/" + FN;
-	} else {
-		OP << "== Warning: please specify the path of source code.";
-	}
+	// } else {
+	// 	OP << "== Warning: please specify the path of source code.";
+	// }
 
 	return FN;
 }
@@ -46,12 +51,12 @@ string getFileName(DILocation *Loc, DISubprogram *SP) {
 /// Check if the value is a constant.
 bool isConstant(Value *V) {
 	// Invalid input.
-	if (!V) 
+	if (!V)
 		return false;
 
 	// The value is a constant.
 	Constant *Ct = dyn_cast<Constant>(V);
-	if (Ct) 
+	if (Ct)
 		return true;
 
 	return false;
@@ -177,6 +182,14 @@ DILocation *getSourceLocation(Instruction *I) {
 	return Loc;
 }
 
+static string reportFileName(const DIFile *file) {
+	if (!file || file->getFilename().empty())
+		return "";
+	auto path = std::filesystem::path(LINUX_SOURCE_KASE) /
+		file->getDirectory().str() / file->getFilename().str();
+	return path.lexically_normal().string();
+}
+
 /// Print out source code information to facilitate manual analyses.
 void printSourceCodeInfo(Value *V, string Tag) {
 	Instruction *I = dyn_cast<Instruction>(V);
@@ -188,21 +201,20 @@ void printSourceCodeInfo(Value *V, string Tag) {
 		return;
 
 	unsigned LineNo = Loc->getLine();
-	std::string FN = getFileName(Loc);
+	std::string FN = reportFileName(Loc->getFile());
+	if (FN.empty())
+		return;
 	string line = getSourceLine(FN, LineNo);
-	FN = Loc->getFilename().str();
-	//FN = FN.substr(FN.find('/') + 1);
-	//FN = FN.substr(FN.find('/') + 1);
 
-	while(line[0] == ' ' || line[0] == '\t')
+	while(!line.empty() && (line[0] == ' ' || line[0] == '\t'))
 		line.erase(line.begin());
 	OP << " ["
-		<< "\033[34m" << Tag << "\033[0m" << "] "
+		<< Tag << "] "
 		<< FN
 		<< " +" << LineNo
 		//#ifdef PRINT_SOURCE_LINE
 		<< " "
-		<< "\033[35m" << line << "\033[0m" <<'\n';
+		<< line <<'\n';
 	OP<<*I
 		//#endif
 		<<"\n";
@@ -231,31 +243,23 @@ void printSourceCodeInfo(Function *F, string Tag) {
 
 	DISubprogram *SP = F->getSubprogram();
 
-	if (SP) {
-		string FN = getFileName(NULL, SP);
-		string line = getSourceLine(FN, SP->getLine());
-		while(line[0] == ' ' || line[0] == '\t')
-			line.erase(line.begin());
-
-		FN = SP->getFilename().str();
-		//FN = FN.substr(FN.find('/') + 1);
-		//FN = FN.substr(FN.find('/') + 1);
-
+	string FN = SP ? reportFileName(SP->getFile()) : "";
+	if (!FN.empty() && SP->getLine()) {
 		OP << " ["
-			<< "\033[34m" << Tag << "\033[0m" << "] "
+			 << Tag << "] "
 			<< FN
 			<< " +" << SP->getLine()
 #ifdef PRINT_SOURCE_LINE
 			<< " "
-			<< F->getName() 
-			//<< "\033[35m" << line << "\033[0m" 
+			<< F->getName()
+			//<< line
 #endif
 			<<'\n';
 	}
 #ifdef PRINT_SOURCE_LINE
 	else {
 		OP << " ["
-			<< "\033[34m" << "??" << "\033[0m" << "] "
+			 << "??" << "] "
 			//<< F->getParent()->getName()<<": "<<F->getName()<<'\n';
 			<< F->getName()<<'\n';
 	}
@@ -340,7 +344,7 @@ void getSourceCodeInfo(Value *V, string &file,
 int8_t getArgNoInCall(CallInst *CI, Value *Arg) {
 
 	int8_t Idx = 0;
-	for (auto AI = CI->arg_begin(), E = CI->arg_end(); 
+	for (auto AI = CI->arg_begin(), E = CI->arg_end();
 			AI != E; ++AI) {
 		if (*AI == Arg) {
 			return Idx;
@@ -374,7 +378,7 @@ void LoadElementsStructNameMap(
 				continue;
 
 			string strSTy = structTyStr(STy);
-			elementsStructNameMap[strSTy].insert(STy->getName());  
+			elementsStructNameMap[strSTy].insert(STy->getName());
 		}
 	}
 }
@@ -408,7 +412,7 @@ string funcTypeString(FunctionType *FTy) {
 		PTy->print(rso);
 		output += rso.str();
 		//output += to_string(PTy->getTypeID());
-		//output += ","; 
+		//output += ",";
 	}
 	return output;
 }
@@ -488,7 +492,7 @@ void structTypeHash(StructType *STy, set<size_t> &HSet) {
 	}
 	else {
 		string sstr = structTyStr(STy);
-		if (elementsStructNameMap.find(sstr) 
+		if (elementsStructNameMap.find(sstr)
 				!= elementsStructNameMap.end()) {
 			for (auto SStr : elementsStructNameMap[sstr]) {
 				ty_str = SStr.str();
@@ -511,7 +515,7 @@ size_t typeHash(Type *Ty) {
 		}
 		else {
 			string sstr = structTyStr(STy);
-			if (elementsStructNameMap.find(sstr) 
+			if (elementsStructNameMap.find(sstr)
 					!= elementsStructNameMap.end()) {
 				ty_str = elementsStructNameMap[sstr].begin()->str();
 			}

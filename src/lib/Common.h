@@ -66,7 +66,7 @@ extern cl::opt<unsigned> VerboseLevel;
 // Common functions
 //
 
-string getFileName(DILocation *Loc, 
+string getFileName(DILocation *Loc,
 		DISubprogram *SP=NULL);
 
 bool isConstant(Value *V);

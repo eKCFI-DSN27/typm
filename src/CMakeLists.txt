@@ -19,6 +19,14 @@ include(CheckCXXCompilerFlag)
 # 	message(STATUS "The compiler ${CMAKE_CXX_COMPILER} has no C++14 support. Please use a different C++ compiler.")
 # endif()
 
+set(LINUX_SOURCE_PATH "" CACHE STRING "Path to Linux kernel source directory")
+if(LINUX_SOURCE_PATH)
+	message(STATUS "Linux source path: ${LINUX_SOURCE_PATH}")
+	add_definitions(-DLINUX_SOURCE_KASE="${LINUX_SOURCE_PATH}")
+else()
+	message(WARNING "LINUX_SOURCE_PATH not set.")
+endif()
+
 include_directories(${LLVM_INCLUDE_DIRS})
 add_definitions(${LLVM_DEFINITIONS})
 

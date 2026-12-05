@@ -1,15 +1,15 @@
 //===-- CallGraph.cc - Build global call-graph------------------===//
-// 
+//
 // This pass builds a global call-graph. The targets of an indirect
 // call are identified based on type analysis. This is scope-aware
-// and multi-layer type analysis. 
+// and multi-layer type analysis.
 //
 //===-----------------------------------------------------------===//
 
 #include "llvm/Pass.h"
 #include "llvm/IR/Module.h"
 #include "llvm/IR/Function.h"
-#include "llvm/IR/BasicBlock.h" 
+#include "llvm/IR/BasicBlock.h"
 #include "llvm/IR/Instruction.h"
 #include "llvm/IR/Instructions.h"
 #include "llvm/Support/Debug.h"
@@ -18,17 +18,17 @@
 #include "llvm/IR/Constants.h"
 #include "llvm/ADT/StringExtras.h"
 #include "llvm/Analysis/CallGraph.h"
-#include "llvm/Support/raw_ostream.h"  
-#include "llvm/IR/InstrTypes.h" 
+#include "llvm/Support/raw_ostream.h"
+#include "llvm/IR/InstrTypes.h"
 #include "llvm/Analysis/LoopInfo.h"
 #include "llvm/Analysis/LoopPass.h"
 #include "llvm/IR/LegacyPassManager.h"
-#include "llvm/Transforms/Utils/BasicBlockUtils.h" 
+#include "llvm/Transforms/Utils/BasicBlockUtils.h"
 #include "llvm/IR/IRBuilder.h"
-#include "llvm/IR/CFG.h" 
+#include "llvm/IR/CFG.h"
 
-#include <map> 
-#include <vector> 
+#include <map>
+#include <vector>
 #include <pthread.h>
 
 
@@ -57,7 +57,7 @@ void CallGraphPass::PhaseMLTA(Function *F) {
 #endif
 
 	// Collect callers and callees
-	for (inst_iterator i = inst_begin(F), e = inst_end(F); 
+	for (inst_iterator i = inst_begin(F), e = inst_end(F);
 			i != e; ++i) {
 		// Map callsite to possible callees.
 		if (CallInst *CI = dyn_cast<CallInst>(&*i)) {
@@ -78,7 +78,7 @@ void CallGraphPass::PhaseMLTA(Function *F) {
 				// Fuzzy type matching
 				else if (ENABLE_MLTA == 0) {
 					size_t CIH = callHash(CI);
-					if (MatchedICallTypeMap.find(CIH) 
+					if (MatchedICallTypeMap.find(CIH)
 							!= MatchedICallTypeMap.end())
 						*FS = MatchedICallTypeMap[CIH];
 					else {
@@ -168,12 +168,12 @@ void CallGraphPass::PhaseMLTA(Function *F) {
 	}
 
 	void CallGraphPass::PhaseTyPM(Function *F) {
-		for (inst_iterator i = inst_begin(F), e = inst_end(F); 
+		for (inst_iterator i = inst_begin(F), e = inst_end(F);
 				i != e; ++i) {
 
 			//
 			// Step 1: Collect data flows among modules
-			// 
+			//
 
 			// Note: the following impl is not type-aware yet
 			// Collect data flows through functions calls
@@ -246,12 +246,12 @@ void CallGraphPass::PhaseMLTA(Function *F) {
 		set<User *>CastSet;
 
 		//
-		// Do something at the begining 
+		// Do something at the begining
 		//
 		if (1 == MIdx) {
 			for (auto MN : Ctx->Modules) {
 				Module *M = MN.first;
-				for (Module::global_iterator gi = M->global_begin(); 
+				for (Module::global_iterator gi = M->global_begin();
 						gi != M->global_end(); ++gi) {
 
 					GlobalVariable* GV = &*gi;
@@ -269,7 +269,7 @@ void CallGraphPass::PhaseMLTA(Function *F) {
 		//
 		// Iterate and process globals
 		//
-		for (Module::global_iterator gi = M->global_begin(); 
+		for (Module::global_iterator gi = M->global_begin();
 				gi != M->global_end(); ++gi) {
 
 			GlobalVariable* GV = &*gi;
@@ -293,7 +293,7 @@ void CallGraphPass::PhaseMLTA(Function *F) {
 		}
 
 		// Iterate functions and instructions
-		for (Function &F : *M) { 
+		for (Function &F : *M) {
 
 			// Do not include LLVM intrinsic functions?
 			if (F.isIntrinsic()) {
@@ -301,7 +301,7 @@ void CallGraphPass::PhaseMLTA(Function *F) {
 			}
 
 			// Collect address-taken functions.
-			// NOTE: declaration functions can also have address taken 
+			// NOTE: declaration functions can also have address taken
 			if (F.hasAddressTaken()) {
 				Ctx->AddressTakenFuncs.insert(&F);
 				size_t FuncHash = funcHash(&F, false);
@@ -429,7 +429,7 @@ void CallGraphPass::PhaseMLTA(Function *F) {
 		//
 		// Iterate and process globals
 		//
-		for (Module::global_iterator gi = M->global_begin(); 
+		for (Module::global_iterator gi = M->global_begin();
 				gi != M->global_end(); ++gi) {
 
 			GlobalVariable* GV = &*gi;
@@ -490,7 +490,7 @@ void CallGraphPass::PhaseMLTA(Function *F) {
 		//
 		// Process functions
 		//
-		for (Module::iterator f = M->begin(), fe = M->end(); 
+		for (Module::iterator f = M->begin(), fe = M->end();
 				f != fe; ++f) {
 
 			Function *F = &*f;
@@ -533,7 +533,7 @@ void CallGraphPass::PhaseMLTA(Function *F) {
 
 				// TODO: multi-threading for better performance
 
-				// 
+				//
 				// Steps 2 and 3 of TyPM: Collecting depedent modules
 				// and resolving targets within  on dependent modules
 				//
@@ -587,7 +587,7 @@ void CallGraphPass::PhaseMLTA(Function *F) {
 			for (auto calleehash : T.second) {
 				if (srcLnHashSet.find(calleehash) == srcLnHashSet.end())
 					continue;
-				if (addrTakenFuncHashSet.find(calleehash) == 
+				if (addrTakenFuncHashSet.find(calleehash) ==
 						addrTakenFuncHashSet.end())
 					continue;
 				if (calleesSrcMap[T.first].count(calleehash)) {

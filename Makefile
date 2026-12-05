@@ -1,8 +1,9 @@
 CUR_DIR = $(shell pwd)
-LLVM_BUILD := ${CUR_DIR}/llvm-project/prefix
+LLVM_BUILD := $(EKCFI_WORKDIR)/kcfi-ebpf/llvm-project/build
 ANALYZER_DIR := ${CUR_DIR}/src
 ANALYZER_BUILD := ${CUR_DIR}/build
-
+# The trailing slash is required!
+LINUX_SOURCE_PATH := $(EKCFI_WORKDIR)/kcfi-ebpf/linux/
 
 UNAME := $(shell uname)
 ifeq ($(UNAME), Linux)
@@ -20,9 +21,10 @@ build_analyzer_func = \
 			LLVM_INCLUDE_DIRS=${LLVM_BUILD}/include \
 			CC=clang CXX=clang++ \
 			cmake ${1}	\
-				-DCMAKE_BUILD_TYPE=Build \
+				-DCMAKE_BUILD_TYPE=RelWithDebInfo \
 				-DLLVM_ENABLE_ASSERTIONS=ON \
-				-DCMAKE_CXX_FLAGS_BUILD="-std=c++14 -fpic -fno-rtti -g" \
+				-DCMAKE_CXX_FLAGS="-std=c++17 -fpic -fno-rtti -g" \
+				-DLINUX_SOURCE_PATH=${LINUX_SOURCE_PATH} \
 		&& make -j${NPROC})
 
 

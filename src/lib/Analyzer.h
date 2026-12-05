@@ -23,7 +23,7 @@
 #include "Common.h"
 
 
-// 
+//
 // typedefs
 //
 typedef std::vector< std::pair<llvm::Module*, llvm::StringRef> > ModuleList;
@@ -39,7 +39,7 @@ struct GlobalContext {
 
 	GlobalContext() {}
 
-	// Statistics 
+	// Statistics
 	unsigned NumFunctions = 0;
 	unsigned NumFirstLayerTypeCalls = 0;
 	unsigned NumSecondLayerTypeCalls = 0;
@@ -50,7 +50,7 @@ struct GlobalContext {
 
 	// Global variables
 	DenseMap<size_t, GlobalVariable *>Globals;
-	
+
 	// Map global function GUID (uint64_t) to its actual function with body.
 	map<uint64_t, Function*> GlobalFuncMap;
 

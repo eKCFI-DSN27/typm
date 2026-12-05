@@ -8,7 +8,7 @@
 #include <set>
 #include <unordered_set>
 #include <fstream>
-#include <map> 
+#include <map>
 #include "Common.h"
 
 
@@ -47,12 +47,14 @@ extern int MAX_PHASE_CG;
 //#define DEBUG_MLTA
 
 // Paths of sources
-#define LINUX_SOURCE_KASE "/home/kjlu/projects/kernels/linux-5.18"
+#ifndef LINUX_SOURCE_KASE
+#define LINUX_SOURCE_KASE "<kcfi-ebpf Linux Source Path (re)>"
+#endif
 
 
 
 
-// 
+//
 // Load data from files
 //
 
@@ -74,7 +76,7 @@ static void LoadTraces(map<size_t, set<size_t>> &hashedTraces,
 	string line;
 #ifdef EVAL_FN_FIRFOX
 	ifstream tracefile(exedir + "/../../data/traces-ff.list");
-#else 
+#else
 	ifstream tracefile(exedir + "/../../data/traces.list");
 #endif
 
@@ -166,7 +168,7 @@ static void LoadTargetTypes(set<size_t> &TTySet) {
 	}
 }
 
-// 
+//
 // Functions that are out of the analysis scope: definition, data
 // flows, etc. Common causes include linktime behaviors and assembly
 //

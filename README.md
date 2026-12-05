@@ -19,25 +19,31 @@ This implementation uses LLVM without opaque pointers---LLVM 15
 (commit e758b77161a7). It has been tested with the O2 optimization
 level. Note that there are a few false negatives observed, mainly
 caused by hacky coding styles, LLVM type issues, and implementation
-bugs. 
+bugs.
 
 
 ## How to use TyPM
 
-### Build LLVM 
-```sh 
-	$ ./build-llvm.sh 
-	# The tested LLVM is of commit e758b77161a7 
+The eKCFI port's `[CALLER]` and `[TARGET]` report paths use the LLVM debug
+file's directory and filename. `LINUX_SOURCE_PATH` supplies the root for
+relative paths; it is not prepended to absolute debug paths. Read the
+instruction records after `Mapping declaration functions to actual ones...`
+for the final targets. This reporting does not change call resolution.
+
+### Build LLVM
+```sh
+	$ ./build-llvm.sh
+	# The tested LLVM is of commit e758b77161a7
 ```
 
-### Build TyPM 
-```sh 
-	# Build the analysis pass 
+### Build TyPM
+```sh
+	# Build the analysis pass
 	# First update Makefile to make sure the path to the built LLVM is correct
-	$ make 
+	$ make
 	# Now, you can find the executable, `kanalyzer`, in `build/lib/`
 ```
- 
+
 ### Prepare LLVM bitcode files of target programs
 
 Please refer to https://github.com/umnsec/mlta
@@ -53,7 +59,7 @@ Please refer to https://github.com/umnsec/mlta
 	# Options
 	$ ./build/lib/kalalyzer
 	# Note that, by default, the function-type matching is used as
-	# the base, not MLTA 
+	# the base, not MLTA
 ```
 
 ### Configurations

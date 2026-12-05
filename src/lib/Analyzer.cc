@@ -159,6 +159,7 @@ int main(int argc, char **argv) {
 	for (unsigned i = 0; i < InputFilenames.size(); ++i) {
 
 		LLVMContext *LLVMCtx = new LLVMContext();
+		LLVMCtx->setOpaquePointers(false);
 		std::unique_ptr<Module> M = parseIRFile(InputFilenames[i], Err, *LLVMCtx);
 
 		if (M == NULL) {
@@ -178,7 +179,7 @@ int main(int argc, char **argv) {
 	//
 
 	// Build global callgraph.
-	
+
 	ENABLE_MLTA = MLTA;
 	ENABLE_TYDM = TyPM;
 	MAX_PHASE_CG = PHASE;

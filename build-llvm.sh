@@ -1,10 +1,10 @@
 #!/bin/bash -e
 
 
-# LLVM version: 15.0.0 
+# LLVM version: 15.0.0
 
 ROOT=$(pwd)
-git clone git@github.com:llvm/llvm-project.git
+git clone https://github.com/llvm/llvm-project.git
 cd $ROOT/llvm-project
 git checkout e758b77161a7
 

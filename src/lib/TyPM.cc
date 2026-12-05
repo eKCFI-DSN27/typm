@@ -1,14 +1,14 @@
 //===-- TyPM.cc - type-based dependence analysisgraph------------===//
-// 
+//
 // This pass performs module-level, type-based dependence analysis,
-// which identifies dependent modules of a given pair<type, module>. 
+// which identifies dependent modules of a given pair<type, module>.
 //
 //===-----------------------------------------------------------===//
 
 #include "llvm/Pass.h"
 #include "llvm/IR/Module.h"
 #include "llvm/IR/Function.h"
-#include "llvm/IR/BasicBlock.h" 
+#include "llvm/IR/BasicBlock.h"
 #include "llvm/IR/Instruction.h"
 #include "llvm/IR/Instructions.h"
 #include "llvm/Support/Debug.h"
@@ -17,20 +17,20 @@
 #include "llvm/IR/Constants.h"
 #include "llvm/ADT/StringExtras.h"
 #include "llvm/Analysis/CallGraph.h"
-#include "llvm/Support/raw_ostream.h"  
-#include "llvm/IR/InstrTypes.h" 
+#include "llvm/Support/raw_ostream.h"
+#include "llvm/IR/InstrTypes.h"
 #include "llvm/Analysis/LoopInfo.h"
 #include "llvm/Analysis/LoopPass.h"
 #include "llvm/IR/LegacyPassManager.h"
-#include "llvm/Transforms/Utils/BasicBlockUtils.h" 
+#include "llvm/Transforms/Utils/BasicBlockUtils.h"
 #include "llvm/IR/IRBuilder.h"
-#include "llvm/IR/CFG.h" 
+#include "llvm/IR/CFG.h"
 
 #include "Common.h"
 #include "CallGraph.h"
 
-#include <map> 
-#include <vector> 
+#include <map>
+#include <vector>
 #include <iomanip>
 
 
@@ -79,10 +79,10 @@ bool TyPM::isContainerTy(Type *Ty) {
 /////////////////////////////////////////////////////////////////////
 
 
-void TyPM::addPropagation(Module *ToM, Module *FromM, Type *Ty, 
+void TyPM::addPropagation(Module *ToM, Module *FromM, Type *Ty,
 		bool isICall) {
 	size_t TyH = typeHash(Ty);
-#if 0	
+#if 0
 	if (Ty->isFunctionTy())
 		OP<<"@@ FuncType: "<<*Ty<<"; "<<"\n\t"
 			<<FromM->getName()<<" ==> "<<ToM->getName()
@@ -100,7 +100,7 @@ void TyPM::addModuleToGVType(Type *Ty, Module *M, GlobalVariable *GV) {
 	OP<<"@@ Add: "<<*Ty<<"\n\t"
 		<<" <== "<<M->getName()<<" HASH: "<<typeHash(Ty)<<"\n";
 #endif
-	TypesFromModuleGVMap[make_pair(GV->getGUID(), 
+	TypesFromModuleGVMap[make_pair(GV->getGUID(),
 			typeHash(Ty))].insert(M);
 }
 
@@ -111,7 +111,7 @@ void TyPM::addGVToModuleType(Type *Ty, GlobalVariable *GV, Module *M) {
 	OP<<"@@ Add: "<<*Ty<<"\n\t"
 		<<" ==> "<<M->getName()<<" HASH: "<<typeHash(Ty)<<"\n";
 #endif
-	TypesToModuleGVMap[make_pair(GV->getGUID(), 
+	TypesToModuleGVMap[make_pair(GV->getGUID(),
 			typeHash(Ty))].insert(M);
 }
 
@@ -162,7 +162,7 @@ void TyPM::findCastsInGV(GlobalVariable * GV,
 					User *OU = dyn_cast<User>(CO->getOperand(0));
 					LU.push_back(OU);
 				}
-				else if (GEPOperator *GO = 
+				else if (GEPOperator *GO =
 						dyn_cast<GEPOperator>(O)){
 
 					User *OU = dyn_cast<User>(GO->getOperand(0));
@@ -170,7 +170,7 @@ void TyPM::findCastsInGV(GlobalVariable * GV,
 						LU.push_back(OU);
 				}
 			}
-			// If it is a composite type 
+			// If it is a composite type
 			else if (isContainerTy(OTy)) {
 
 				// Continue analyzing nested composite types
@@ -183,10 +183,10 @@ void TyPM::findCastsInGV(GlobalVariable * GV,
 }
 
 
-void TyPM::findCastsInFunction(Function *F, 
+void TyPM::findCastsInFunction(Function *F,
 		set<User *> &CastSet) {
 
-	for (inst_iterator i = inst_begin(F), e = inst_end(F); 
+	for (inst_iterator i = inst_begin(F), e = inst_end(F);
 			i != e; ++i) {
 		Instruction *I = &*i;
 
@@ -196,7 +196,7 @@ void TyPM::findCastsInFunction(Function *F,
 		}
 
 		// Operands of instructions can be BitCastOperator
-		for (User::op_iterator OI = I->op_begin(), 
+		for (User::op_iterator OI = I->op_begin(),
 				OE = I->op_end();
 				OI != OE; ++OI) {
 			if (BitCastOperator *CO = dyn_cast<BitCastOperator>(*OI)) {
@@ -219,7 +219,7 @@ void TyPM::processCasts(set<User *> &CastSet, Module *M) {
 
 		Type *ETyFrom = TyFrom->getPointerElementType();
 		Type *ETyTo = TyTo->getPointerElementType();
-		if (!isTargetTy(ETyFrom) && !isContainerTy(ETyFrom) 
+		if (!isTargetTy(ETyFrom) && !isContainerTy(ETyFrom)
 				&& !isTargetTy(ETyTo) && !isContainerTy(ETyTo)) {
 			continue;
 		}
@@ -237,13 +237,13 @@ void TyPM::processCasts(set<User *> &CastSet, Module *M) {
 
 
 /////////////////////////////////////////////////////////////////////
-// 
+//
 // The following functions analyze globals and function calls for
 // potential types of data flows
 //
 /////////////////////////////////////////////////////////////////////
 
-void TyPM::findTargetTypesInInitializer(GlobalVariable * GV, 
+void TyPM::findTargetTypesInInitializer(GlobalVariable * GV,
 		Module *M, set<Type *> &TargetTypes) {
 
 	Constant *Ini = GV->getInitializer();
@@ -252,7 +252,7 @@ void TyPM::findTargetTypesInInitializer(GlobalVariable * GV,
 	// still need to look into it, so comment out the following line
 	//if (!isa<ConstantAggregate>(Ini)) return;
 
-	if (ParsedGlobalTypesMap.find(GV) 
+	if (ParsedGlobalTypesMap.find(GV)
 			!= ParsedGlobalTypesMap.end()) {
 		TargetTypes = ParsedGlobalTypesMap[GV];
 		return;
@@ -301,7 +301,7 @@ void TyPM::findTargetTypesInInitializer(GlobalVariable * GV,
 					Module *EM = EGV->getParent();
 
 					ParsedGlobalTypesMap[GV] = ExternalTypes;
-					findTargetTypesInInitializer(EGV, 
+					findTargetTypesInInitializer(EGV,
 							EM, ExternalTypes);
 
 					for (auto Ty : ExternalTypes) {
@@ -353,7 +353,7 @@ void TyPM::findTargetTypesInInitializer(GlobalVariable * GV,
 					LU.push_back(OU);
 					continue;
 				}
-				else if (GEPOperator *GO = 
+				else if (GEPOperator *GO =
 						dyn_cast<GEPOperator>(O)){
 
 					User *OU = dyn_cast<User>(GO->getOperand(0));
@@ -385,8 +385,8 @@ void TyPM::findTargetTypesInInitializer(GlobalVariable * GV,
 	ParsedGlobalTypesMap[GV] = TargetTypes;
 }
 
-// Collect types from reads and writes against a value 
-bool TyPM::parseUsesOfValue(Value *V, set<Type *> &ReadTypes, 
+// Collect types from reads and writes against a value
+bool TyPM::parseUsesOfValue(Value *V, set<Type *> &ReadTypes,
 		set<Type *> &WrittenTypes, Module *M) {
 
 #ifndef PARSE_VALUE_USES
@@ -404,7 +404,7 @@ bool TyPM::parseUsesOfValue(Value *V, set<Type *> &ReadTypes,
 			continue;
 		Visited.insert(CV);
 
-		if (!isa<PointerType>(CV->getType()) && 
+		if (!isa<PointerType>(CV->getType()) &&
 				!CV->getType()->isIntegerTy(64))
 			continue;
 
@@ -412,7 +412,7 @@ bool TyPM::parseUsesOfValue(Value *V, set<Type *> &ReadTypes,
 
 			Type *Ty = I->getType();
 
-			// 
+			//
 			// Just continue the tracking for the following cases
 			//
 			if (Operator::getOpcode(I) == Instruction::GetElementPtr) {
@@ -424,7 +424,7 @@ bool TyPM::parseUsesOfValue(Value *V, set<Type *> &ReadTypes,
 				// Cast Instruction into GV
 				LV.push_back(I);
 			}
-			else if (PtrToIntOperator *PIO = 
+			else if (PtrToIntOperator *PIO =
 					dyn_cast<PtrToIntOperator>(I)) {
 				LV.push_back(I);
 			}
@@ -438,7 +438,7 @@ bool TyPM::parseUsesOfValue(Value *V, set<Type *> &ReadTypes,
 				Value *VO = SI->getValueOperand();
 				Value *PO = SI->getPointerOperand();
 				// Store something to the value
-				if (PO == CV) { 
+				if (PO == CV) {
 					set<Type *>TySet;
 					findTargetTypesInValue(VO, TySet, M);
 					for (auto FTy : TySet)
@@ -463,7 +463,7 @@ bool TyPM::parseUsesOfValue(Value *V, set<Type *> &ReadTypes,
 				LV.push_back(LI);
 			}
 
-			// 
+			//
 			// Handling calls with conservative policy: Assume escaping if
 			// the pointer is passed to function in other modules
 			//
@@ -484,7 +484,7 @@ bool TyPM::parseUsesOfValue(Value *V, set<Type *> &ReadTypes,
 								LV.push_back(Arg);
 								continue;
 							}
-							else 
+							else
 								continue;
 						}
 						else
@@ -514,7 +514,7 @@ bool TyPM::parseUsesOfValue(Value *V, set<Type *> &ReadTypes,
 				}
 #endif
 			}
-			// 
+			//
 			// Other cases
 			//
 			else {
@@ -527,7 +527,7 @@ bool TyPM::parseUsesOfValue(Value *V, set<Type *> &ReadTypes,
 
 
 // Parse stores and loads against a global
-void TyPM::parseUsesOfGV(GlobalVariable *GV, Value *V, 
+void TyPM::parseUsesOfGV(GlobalVariable *GV, Value *V,
 		Module *M, set<Value *> &Visited) {
 
 	if (Visited.find(V) != Visited.end())
@@ -586,13 +586,13 @@ void TyPM::parseUsesOfGV(GlobalVariable *GV, Value *V,
 				}
 			}
 
-		} 
+		}
 		else if (LoadInst *LI = dyn_cast<LoadInst>(I)) {
 
 			Value *PO = LI->getPointerOperand();
 			GEPOperator *GO = dyn_cast<GEPOperator>(PO);
 			if (!isa<GetElementPtrInst>(PO) && GO) {
-				Type * ETy = 
+				Type * ETy =
 					dyn_cast<PointerType>(GO->getOperand(0)
 							->getType())->getPointerElementType();
 				if (isTargetTy(ETy)) {
@@ -633,16 +633,16 @@ void TyPM::parseUsesOfGV(GlobalVariable *GV, Value *V,
 				addGVToModuleType(ETy, GV, M);
 			}
 #ifdef TYPE_ELEVATION
-			else if (isContainerTy(ETy)) 
+			else if (isContainerTy(ETy))
 				addGVToModuleType(ETy, GV, M);
 #endif
 			parseUsesOfGV(GV, I, M, Visited);
 
-		} 
+		}
 		else if (Operator::getOpcode(I) == Instruction::BitCast) {
 			// Cast Instruction into GV
 			parseUsesOfGV(GV, I, M, Visited);
-		} 
+		}
 		else if (auto *Call = dyn_cast<CallInst>(I)) {
 			GlobalVariable *EGV = Ctx->Globals[GV->getGUID()];
 			if (EGV && EGV->hasInitializer()) {
@@ -653,7 +653,7 @@ void TyPM::parseUsesOfGV(GlobalVariable *GV, Value *V,
 				}
 			}
 			continue;
-		} 
+		}
 		else {
 			// ?
 		}
@@ -692,12 +692,12 @@ void TyPM::parseTargetTypesInCalls(CallInst *CI, Function *CF) {
 
 				// First handle implicit flows where functions are
 				// used as function arguments
-				Value *CI_Arg = CI->getArgOperand(AI - CF->arg_begin()); 
+				Value *CI_Arg = CI->getArgOperand(AI - CF->arg_begin());
 				if (Function *AF = dyn_cast<Function>(CI_Arg)) {
 					if (AF->isDeclaration())
 						AF = Ctx->GlobalFuncMap[AF->getGUID()];
 					if (AF) {
-						addPropagation(CallerM, AF->getParent(), 
+						addPropagation(CallerM, AF->getParent(),
 								ETy, CI->isIndirectCall());
 					}
 				}
@@ -707,7 +707,7 @@ void TyPM::parseTargetTypesInCalls(CallInst *CI, Function *CF) {
 		}
 
 		set<Type *> ReadTypes, WrittenTypes;
-		bool UseParsable = parseUsesOfValue(Arg, ReadTypes, 
+		bool UseParsable = parseUsesOfValue(Arg, ReadTypes,
 				WrittenTypes, CF->getParent());
 
 		if (UseParsable) {
@@ -735,13 +735,13 @@ void TyPM::parseTargetTypesInCalls(CallInst *CI, Function *CF) {
 
 			// Avoid repeatation for performance
 			if (CI->isIndirectCall()) {
-				if (ParsedModuleTypeICallMap[MP].find(ATy) 
+				if (ParsedModuleTypeICallMap[MP].find(ATy)
 						!= ParsedModuleTypeICallMap[MP].end())
 					continue;
 				ParsedModuleTypeICallMap[MP].insert(ATy);
 			}
 			else {
-				if (ParsedModuleTypeDCallMap[MP].find(ATy) 
+				if (ParsedModuleTypeDCallMap[MP].find(ATy)
 						!= ParsedModuleTypeDCallMap[MP].end())
 					continue;
 				ParsedModuleTypeDCallMap[MP].insert(ATy);
@@ -783,7 +783,7 @@ void TyPM::parseTargetTypesInCalls(CallInst *CI, Function *CF) {
 	Type *RTy = CI->getType();
 
 	set<Type *> ReadTypes, WrittenTypes;
-	bool UseParsable = parseUsesOfValue(CI, ReadTypes, WrittenTypes, 
+	bool UseParsable = parseUsesOfValue(CI, ReadTypes, WrittenTypes,
 			CI->getFunction()->getParent());
 
 	if (UseParsable) {
@@ -810,13 +810,13 @@ void TyPM::parseTargetTypesInCalls(CallInst *CI, Function *CF) {
 	else {
 		// Avoid repeatation for performance
 		if (CI->isIndirectCall()) {
-			if (ParsedModuleTypeICallMap[MP].find(RTy) 
+			if (ParsedModuleTypeICallMap[MP].find(RTy)
 					!= ParsedModuleTypeICallMap[MP].end())
 				return;
 			ParsedModuleTypeICallMap[MP].insert(RTy);
 		}
 		else {
-			if (ParsedModuleTypeDCallMap[MP].find(RTy) 
+			if (ParsedModuleTypeDCallMap[MP].find(RTy)
 					!= ParsedModuleTypeDCallMap[MP].end())
 				return;
 			ParsedModuleTypeDCallMap[MP].insert(RTy);
@@ -844,18 +844,18 @@ void TyPM::parseTargetTypesInCalls(CallInst *CI, Function *CF) {
 	}
 }
 
-void TyPM::findTargetTypesInValue(Value *V, 
+void TyPM::findTargetTypesInValue(Value *V,
 		set<Type *> &TargetTypes, Module *M) {
 
 	Type *VTy = V->getType();
 	// Check cached results
-	if (ParsedTypeMap.find(make_pair(M, VTy)) 
+	if (ParsedTypeMap.find(make_pair(M, VTy))
 			!= ParsedTypeMap.end()) {
 		TargetTypes = ParsedTypeMap[make_pair(M, VTy)];
 		return;
 	}
 
-	list<Type *>LT; 
+	list<Type *>LT;
 	LT.push_back(VTy);
 	set<Type *>Visited;
 
@@ -887,7 +887,7 @@ void TyPM::findTargetTypesInValue(Value *V,
 			if (PTy == Int8PtrTy[M]) {
 				TargetTypes.insert(Int8PtrTy[M]);
 			}
-			else 
+			else
 				// Continue with the element type
 				LT.push_back(PTy->getPointerElementType());
 
@@ -903,7 +903,7 @@ void TyPM::findTargetTypesInValue(Value *V,
 		}
 		// Handle composite type
 		else if (isContainerTy(Ty)) {
-			for (Type::subtype_iterator I = Ty->subtype_begin(), 
+			for (Type::subtype_iterator I = Ty->subtype_begin(),
 					E = Ty->subtype_end();
 					I != E; ++I) {
 				Type *SubTy = (Type *)*I;
@@ -929,7 +929,9 @@ void TyPM::findTargetTypesInValue(Value *V,
 /////////////////////////////////////////////////////////////////////
 
 void TyPM::mapDeclToActualFuncs(FuncSet &FS) {
-	for (auto F : FS) {
+	// Make a copy here since the iteration may invalidate iterators
+	FuncSet Temp = FS;
+	for (auto F : Temp) {
 		if (!F) {
 			FS.erase(F);
 			continue;
@@ -948,7 +950,7 @@ void TyPM::mapDeclToActualFuncs(FuncSet &FS) {
 
 void TyPM::findTargetAllocInFunction(Function * F) {
 
-	for (inst_iterator i = inst_begin(F), e = inst_end(F); 
+	for (inst_iterator i = inst_begin(F), e = inst_end(F);
 			i != e; ++i) {
 		Instruction *I = &*i;
 
@@ -967,7 +969,7 @@ void TyPM::findTargetAllocInFunction(Function * F) {
 // "externality analysis" of the type elevation
 void TyPM::findStoredTypeIdxInFunction(Function * F) {
 
-	for (inst_iterator i = inst_begin(F), e = inst_end(F); 
+	for (inst_iterator i = inst_begin(F), e = inst_end(F);
 			i != e; ++i) {
 		Instruction *I = &*i;
 
@@ -1010,7 +1012,7 @@ void TyPM::getDependentModulesV(Value* TV, Module *M,
 
 	// Get the outermost layer type
 	list<typeidx_t> TyList;
-	Value *CV = TV, *NextV;
+	Value *CV = TV, *NextV = nullptr;
 	set<Value*> Visited;
 	while (nextLayerBaseTypeWL(CV, TyList, NextV)) {
 		Visited.insert(CV);
@@ -1022,7 +1024,7 @@ void TyPM::getDependentModulesV(Value* TV, Module *M,
 
 	typeidx_t Outermost = make_pair((Type *)NULL, -1);
 	for (auto TyIdx : TyList) {
-		
+
 		// The assumption is that if a field of a struct type has
 		// never been stored to in the module, it must be passed in
 		// from the outside, and we can check cross-module dependence
@@ -1039,7 +1041,7 @@ void TyPM::getDependentModulesV(Value* TV, Module *M,
 		// negatives
 		//
 		// Externality check
-		if (storedTypeIdxMap[M].find(TyIdx.first) 
+		if (storedTypeIdxMap[M].find(TyIdx.first)
 				!= storedTypeIdxMap[M].end()) {
 			if ((storedTypeIdxMap[M][TyIdx.first].find(TyIdx.second)
 						!= storedTypeIdxMap[M][TyIdx.first].end())
@@ -1132,9 +1134,9 @@ bool TyPM::resolveFunctionTargets() {
 		oldModuleCount += Ctx->Modules.size();
 		Module *CallerM = CI->getModule();
 		CallBase *CB = dyn_cast<CallBase>(CI);
-		Type *FuncType = CB->getFunctionType(); 
+		Type *FuncType = CB->getFunctionType();
 		set<Module *> MSet;
-		getDependentModulesV(CI->getCalledOperand(), CallerM, MSet); 
+		getDependentModulesV(CI->getCalledOperand(), CallerM, MSet);
 		MSet.insert(CallerM);
 		newModuleCount += MSet.size();
 
@@ -1150,7 +1152,7 @@ bool TyPM::resolveFunctionTargets() {
 				// Do not remove out-of-analysis-scope functions which
 				// can still be valid targets
 				string FN = Callee->getName().str();
-				if ((OutScopeFuncNames.find(FN) 
+				if ((OutScopeFuncNames.find(FN)
 							== OutScopeFuncNames.end())
 						//&& (StoredFuncs.find(Callee) != StoredFuncs.end())
 				   ) {
@@ -1160,7 +1162,7 @@ bool TyPM::resolveFunctionTargets() {
 					printSourceCodeInfo(Callee, "REMOVED");
 #endif
 				}
-				else { 
+				else {
 					outScopeCount += 1;
 				}
 			}
@@ -1229,7 +1231,7 @@ bool TyPM::resolveStructTargets() {
 				criticalType = true;
 			}
 		}
-		if ((PO->getType() != Int8PtrTy[SI->getModule()]) 
+		if ((PO->getType() != Int8PtrTy[SI->getModule()])
 				&& !criticalType)
 			continue;
 

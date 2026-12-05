@@ -1,6 +1,6 @@
 //===-- MLTA.cc - multi-layer type analysis ---------------------===//
-// 
-// This pass employs multi-layer type analysis to resolve targets 
+//
+// This pass employs multi-layer type analysis to resolve targets
 // of indirect calls.
 //
 //===-----------------------------------------------------------===//
@@ -8,7 +8,7 @@
 #include "llvm/Pass.h"
 #include "llvm/IR/Module.h"
 #include "llvm/IR/Function.h"
-#include "llvm/IR/BasicBlock.h" 
+#include "llvm/IR/BasicBlock.h"
 #include "llvm/IR/Instruction.h"
 #include "llvm/IR/Instructions.h"
 #include "llvm/Support/Debug.h"
@@ -17,20 +17,20 @@
 #include "llvm/IR/Constants.h"
 #include "llvm/ADT/StringExtras.h"
 #include "llvm/Analysis/CallGraph.h"
-#include "llvm/Support/raw_ostream.h"  
-#include "llvm/IR/InstrTypes.h" 
+#include "llvm/Support/raw_ostream.h"
+#include "llvm/IR/InstrTypes.h"
 #include "llvm/Analysis/LoopInfo.h"
 #include "llvm/Analysis/LoopPass.h"
 #include "llvm/IR/LegacyPassManager.h"
-#include "llvm/Transforms/Utils/BasicBlockUtils.h" 
+#include "llvm/Transforms/Utils/BasicBlockUtils.h"
 #include "llvm/IR/IRBuilder.h"
-#include "llvm/IR/CFG.h" 
+#include "llvm/IR/CFG.h"
 
 #include "Common.h"
 #include "MLTA.h"
 
-#include <map> 
-#include <vector> 
+#include <map>
+#include <vector>
 
 
 using namespace llvm;
@@ -47,7 +47,7 @@ pair<size_t, int> hashidx_c(size_t Hash, int Idx) {
 	return make_pair(Hash, Idx);
 }
 
-bool MLTA::fuzzyTypeMatch(Type *Ty1, Type *Ty2, 
+bool MLTA::fuzzyTypeMatch(Type *Ty1, Type *Ty2,
 		Module *M1, Module *M2) {
 
 	if (Ty1 == Ty2)
@@ -67,11 +67,11 @@ bool MLTA::fuzzyTypeMatch(Type *Ty1, Type *Ty2,
 	// TODO: more types to be supported.
 
 	// Make the type analysis conservative: assume general
-	// pointers, i.e., "void *" and "char *", are equivalent to 
+	// pointers, i.e., "void *" and "char *", are equivalent to
 	// any pointer type and integer type.
 	if (
 			(Ty1 == Int8PtrTy[M1] &&
-			 (Ty2->isPointerTy() || Ty2 == IntPtrTy[M2])) 
+			 (Ty2->isPointerTy() || Ty2 == IntPtrTy[M2]))
 			||
 			(Ty2 == Int8PtrTy[M1] &&
 			 (Ty1->isPointerTy() || Ty1 == IntPtrTy[M2]))
@@ -97,7 +97,7 @@ void MLTA::findCalleesWithType(CallInst *CI, FuncSet &S) {
 	size_t CIH = callHash(CI);
 	if (MatchedFuncsMap.find(CIH) != MatchedFuncsMap.end()) {
 		if (!MatchedFuncsMap[CIH].empty())
-			S.insert(MatchedFuncsMap[CIH].begin(), 
+			S.insert(MatchedFuncsMap[CIH].begin(),
 					MatchedFuncsMap[CIH].end());
 		return;
 	}
@@ -129,7 +129,7 @@ void MLTA::findCalleesWithType(CallInst *CI, FuncSet &S) {
 		// Type matching on args.
 		bool Matched = true;
 		User::op_iterator AI = CB->arg_begin();
-		for (Function::arg_iterator FI = F->arg_begin(), 
+		for (Function::arg_iterator FI = F->arg_begin(),
 				FE = F->arg_end();
 				FI != FE; ++FI, ++AI) {
 			// Check type mis-matches.
@@ -211,21 +211,21 @@ void MLTA::unrollLoops(Function *F) {
 			// Two cases:
 			// 1. Latch Block has only one successor:
 			// 	for loop or while loop;
-			// 	In this case: set the Successor of Latch Block to the 
+			// 	In this case: set the Successor of Latch Block to the
 			//	successor block (out of loop one) of Header block
-			// 2. Latch Block has two successor: 
+			// 2. Latch Block has two successor:
 			// do-while loop:
 			// In this case: set the Successor of Latch Block to the
-			//  another successor block of Latch block 
+			//  another successor block of Latch block
 
 			// get the last instruction in the Latch block
 			Instruction *TI = LatchB->getTerminator();
 			// Case 1:
 			if (LatchB->getSingleSuccessor() != NULL) {
-				for (succ_iterator sit = succ_begin(HeaderB); 
-						sit != succ_end(HeaderB); ++sit) {  
+				for (succ_iterator sit = succ_begin(HeaderB);
+						sit != succ_end(HeaderB); ++sit) {
 
-					BasicBlock *SuccB = *sit;	
+					BasicBlock *SuccB = *sit;
 					BasicBlockEdge BBE = BasicBlockEdge(HeaderB, SuccB);
 					// Header block has two successor,
 					// one edge dominate Latch block;
@@ -239,7 +239,7 @@ void MLTA::unrollLoops(Function *F) {
 			}
 			// Case 2:
 			else {
-				for (succ_iterator sit = succ_begin(LatchB); 
+				for (succ_iterator sit = succ_begin(LatchB);
 						sit != succ_end(LatchB); ++sit) {
 
 					BasicBlock *SuccB = *sit;
@@ -250,18 +250,18 @@ void MLTA::unrollLoops(Function *F) {
 					else{
 						TI->setSuccessor(0, SuccB);
 					}
-				}	
+				}
 			}
 		}
 	}
 }
 
 bool MLTA::isCompositeType(Type *Ty) {
-	if (Ty->isStructTy() 
-			|| Ty->isArrayTy() 
+	if (Ty->isStructTy()
+			|| Ty->isArrayTy()
 			|| Ty->isVectorTy())
 		return true;
-	else 
+	else
 		return false;
 }
 
@@ -278,7 +278,7 @@ Type *MLTA::getFuncPtrType(Value *V) {
 
 Value *MLTA::recoverBaseType(Value *V) {
 	if (Instruction *I = dyn_cast<Instruction>(V)) {
-		map<Value *, Value *> &AliasMap 
+		map<Value *, Value *> &AliasMap
 			= AliasStructPtrMap[I->getFunction()];
 		if (AliasMap.find(V) != AliasMap.end()) {
 			return AliasMap[V];
@@ -390,8 +390,8 @@ Type* MLTA::getRealType(Value *V) {
 						}
 
 						StringRef typeName = DICTy->getName();
-						StructType *STy 
-							= StructType::getTypeByName(BB->getModule()->getContext(), 
+						StructType *STy
+							= StructType::getTypeByName(BB->getModule()->getContext(),
 									"struct." + typeName.str());
 						if (STy) {
 							//OP<<"@@ Got real type: "<<*STy<<"\n";
@@ -441,7 +441,7 @@ bool MLTA::typeConfineInInitializer(GlobalVariable *GV) {
 				continue;
 		}
 
-		for (auto oi = U->op_begin(), oe = U->op_end(); 
+		for (auto oi = U->op_begin(), oe = U->op_end();
 				oi != oe; ++oi) {
 
 			Value *O = *oi;
@@ -477,7 +477,7 @@ bool MLTA::typeConfineInInitializer(GlobalVariable *GV) {
 			}
 			// now consider if it is a bitcast from a function
 			// address
-			else if (BitCastOperator *CO = dyn_cast<BitCastOperator>(O)) { 
+			else if (BitCastOperator *CO = dyn_cast<BitCastOperator>(O)) {
 				// Virtual functions will always be cast by
 				// inserting the first parameter
 				Function *CF = dyn_cast<Function>(CO->getOperand(0));
@@ -545,7 +545,7 @@ bool MLTA::typeConfineInInitializer(GlobalVariable *GV) {
 						<<FoundF->getParent()->getName()<<"\n";
 
 					for (auto TyH : TyHS) {
-#ifdef MLTA_FIELD_INSENSITIVE 
+#ifdef MLTA_FIELD_INSENSITIVE
 						typeIdxFuncsMap[TyH][0].insert(FoundF);
 #else
 						typeIdxFuncsMap[TyH][Container.second].insert(FoundF);
@@ -572,7 +572,7 @@ bool MLTA::typeConfineInInitializer(GlobalVariable *GV) {
 // The analysis is field sensitive.
 bool MLTA::typeConfineInFunction(Function *F) {
 
-	for (inst_iterator i = inst_begin(F), e = inst_end(F); 
+	for (inst_iterator i = inst_begin(F), e = inst_end(F);
 			i != e; ++i) {
 
 		Instruction *I = &*i;
@@ -582,7 +582,7 @@ bool MLTA::typeConfineInFunction(Function *F) {
 			Value *VO = SI->getValueOperand();
 
 			Function *CF = getBaseFunction(VO->stripPointerCasts());
-			if (!CF) 
+			if (!CF)
 				continue;
 			if (F->isIntrinsic())
 				continue;
@@ -590,7 +590,7 @@ bool MLTA::typeConfineInFunction(Function *F) {
 			confineTargetFunction(PO, CF);
 		}
 		else if (CallInst *CI = dyn_cast<CallInst>(I)) {
-			for (User::op_iterator OI = I->op_begin(), 
+			for (User::op_iterator OI = I->op_begin(),
 					OE = I->op_end();
 					OI != OE; ++OI) {
 				if (Function *F = dyn_cast<Function>(*OI)) {
@@ -627,10 +627,10 @@ bool MLTA::typeConfineInFunction(Function *F) {
 
 bool MLTA::typePropInFunction(Function *F) {
 
-	// Two cases for propagation: store and cast. 
+	// Two cases for propagation: store and cast.
 	// For store, LLVM may use memcpy
 	set<User *>CastSet;
-	for (inst_iterator i = inst_begin(F), e = inst_end(F); 
+	for (inst_iterator i = inst_begin(F), e = inst_end(F);
 			i != e; ++i) {
 
 		Instruction *I = &*i;
@@ -709,7 +709,7 @@ bool MLTA::typePropInFunction(Function *F) {
 		}
 
 		// Operands of instructions can be BitCastOperator
-		for (User::op_iterator OI = I->op_begin(), 
+		for (User::op_iterator OI = I->op_begin(),
 				OE = I->op_end();
 				OI != OE; ++OI) {
 			if (BitCastOperator *CO = dyn_cast<BitCastOperator>(*OI)) {
@@ -745,7 +745,7 @@ void MLTA::collectAliasStructPtr(Function *F) {
 
 	map<Value *, Value *> &AliasMap = AliasStructPtrMap[F];
 	set<Value *>ToErase;
-	for (inst_iterator i = inst_begin(F), e = inst_end(F); 
+	for (inst_iterator i = inst_begin(F), e = inst_end(F);
 			i != e; ++i) {
 
 		Instruction *I = &*i;
@@ -831,7 +831,7 @@ void MLTA::propagateType(Value *ToV, Type *FromTy, int Idx) {
 	}
 }
 
-void MLTA::intersectFuncSets(FuncSet &FS1, FuncSet &FS2, 
+void MLTA::intersectFuncSets(FuncSet &FS1, FuncSet &FS2,
 		FuncSet &FS) {
 	FS.clear();
 	for (auto F : FS1) {
@@ -868,7 +868,7 @@ void MLTA::saveCalleesInfo(CallInst *CI, FuncSet &FS,
 #else
 	trimPathSlash(CallerFN, 2);
 #endif
-	DILocation *Loc = getSourceLocation(CI); 
+	DILocation *Loc = getSourceLocation(CI);
 	if (!Loc)
 		return;
 	int CallerLn = Loc->getLine();
@@ -884,7 +884,7 @@ void MLTA::saveCalleesInfo(CallInst *CI, FuncSet &FS,
 		}
 #else
 		trimPathSlash(CalleeFN, 2);
-#endif 
+#endif
 		int CalleeLn = CalleeSP->getLine();
 		size_t calleehash = strIntHash(CalleeFN, CalleeLn);
 		srcLnHashSet.insert(calleehash);
@@ -892,7 +892,7 @@ void MLTA::saveCalleesInfo(CallInst *CI, FuncSet &FS,
 		for (int i = CalleeLn - 2; i < CalleeLn + 5; ++i) {
 			if (mlta)
 				calleesSrcMap[callerhash].insert(strIntHash(CalleeFN, i));
-			else 
+			else
 				L1CalleesSrcMap[callerhash].insert(strIntHash(CalleeFN, i));
 		}
 	}
@@ -902,7 +902,7 @@ void MLTA::printTypeChain(list<typeidx_t> &Chain) {
 	if (Chain.empty())
 		return;
 
-	for (list<typeidx_t>::iterator it = Chain.begin(); 
+	for (list<typeidx_t>::iterator it = Chain.begin();
 			it != Chain.end(); ++it) {
 		typeidx_t TI = *it;
 		OP<<"--<"<<*(TI.first)<<", "<<TI.second<<">";
@@ -1019,7 +1019,7 @@ Type *MLTA::getBaseType(Value *V, set<Value *> &Visited) {
 		}
 	}
 
-	if (BitCastOperator *BCO = 
+	if (BitCastOperator *BCO =
 			dyn_cast<BitCastOperator>(V)) {
 		return getBaseType(BCO->getOperand(0), Visited);
 	}
@@ -1062,25 +1062,25 @@ bool MLTA::getGEPLayerTypes(GEPOperator *GEP, list<typeidx_t> &TyList) {
 	Value *PO = GEP->getPointerOperand();
 	Type *ETy = GEP->getSourceElementType();
 
-	vector<int> Indices; 
+	vector<int> Indices;
 	list<typeidx_t> TmpTyList;
 	// FIXME: handle downcasting: the GEP may get a field outside the
 	// base type
 	// Or use O0 to avoid this issue
-	ConstantInt *ConstI = 
+	ConstantInt *ConstI =
 		dyn_cast<ConstantInt>(GEP->idx_begin()->get());
 	if (ConstI && ConstI->getSExtValue() != 0) {
 
-		// 
+		//
 		// FIXME: The following is an attempt to handle the intentional
 		// out-of-bound access; however, it is not fully working, so I
-		// skip it for now 
+		// skip it for now
 		//
 		if (StructType *STy = dyn_cast<StructType>(ETy)) {
 
 			bool OptGEP = false;
 			for (auto User : GEP->users()) {
-				if (BitCastOperator *BCO = 
+				if (BitCastOperator *BCO =
 						dyn_cast<BitCastOperator>(User)) {
 					OptGEP = true;
 #ifdef SOUND_MODE
@@ -1102,7 +1102,7 @@ bool MLTA::getGEPLayerTypes(GEPOperator *GEP, list<typeidx_t> &TyList) {
 				ETy = RTy;
 
 			if ((BV || RTy) && I) {
-				APInt Offset (ConstI->getBitWidth(), 
+				APInt Offset (ConstI->getBitWidth(),
 						ConstI->getZExtValue());
 				Type *BaseTy = ETy;
 				SmallVector<APInt>IndiceV = DLMap[I->getModule()]
@@ -1160,7 +1160,7 @@ bool MLTA::getGEPLayerTypes(GEPOperator *GEP, list<typeidx_t> &TyList) {
 		Type *Ty0 = STy->getElementType(0);
 		for (auto U : GEP->users()) {
 			if (BitCastOperator *BCO = dyn_cast<BitCastOperator>(U)) {
-				if (PointerType *PTy 
+				if (PointerType *PTy
 						= dyn_cast<PointerType>(BCO->getType())) {
 
 					Type *ToTy = PTy->getPointerElementType();
@@ -1217,13 +1217,13 @@ bool MLTA::nextLayerBaseTypeWL(Value *V, list<typeidx_t> &TyList,
 			NextV = LI->getPointerOperand();
 			VL.push_back(LI->getOperand(0));
 		}
-		else if (BitCastOperator *BCO = 
+		else if (BitCastOperator *BCO =
 				dyn_cast<BitCastOperator>(CV)) {
 
 			NextV = BCO->getOperand(0);
 			VL.push_back(BCO->getOperand(0));
 		}
-		// Phi and Select 
+		// Phi and Select
 		else if (PHINode *PN = dyn_cast<PHINode>(CV)) {
 			// FIXME: tracking incoming values
 			Value * PV = PN->getIncomingValue(PN->getNumIncomingValues() - 1);
@@ -1249,7 +1249,7 @@ bool MLTA::nextLayerBaseTypeWL(Value *V, list<typeidx_t> &TyList,
 
 // Get the composite type of the lower layer. Layers are split by
 // memory loads or GEP
-bool MLTA::nextLayerBaseType(Value *V, list<typeidx_t> &TyList, 
+bool MLTA::nextLayerBaseType(Value *V, list<typeidx_t> &TyList,
 		Value * &NextV, set<Value *> &Visited) {
 
 	if (!V || isa<Argument>(V)) {
@@ -1278,13 +1278,13 @@ bool MLTA::nextLayerBaseType(Value *V, list<typeidx_t> &TyList,
 		NextV = LI->getPointerOperand();
 		return nextLayerBaseType(LI->getOperand(0), TyList, NextV, Visited);
 	}
-	else if (BitCastOperator *BCO = 
+	else if (BitCastOperator *BCO =
 			dyn_cast<BitCastOperator>(V)) {
 
 		NextV = BCO->getOperand(0);
 		return nextLayerBaseType(BCO->getOperand(0), TyList, NextV, Visited);
 	}
-	// Phi and Select 
+	// Phi and Select
 	else if (PHINode *PN = dyn_cast<PHINode>(V)) {
 		// FIXME: tracking incoming values
 		bool ret = false;
@@ -1322,7 +1322,7 @@ bool MLTA::nextLayerBaseType(Value *V, list<typeidx_t> &TyList,
 	return false;
 }
 
-bool MLTA::getDependentTypes(Type *Ty, int Idx, 
+bool MLTA::getDependentTypes(Type *Ty, int Idx,
 		set<hashidx_t> &PropSet) {
 
 	list<hashidx_t>LT;
@@ -1357,7 +1357,7 @@ Function *MLTA::getBaseFunction(Value *V) {
 			return F;
 
 	Value *CV = V;
-	while (BitCastOperator *BCO 
+	while (BitCastOperator *BCO
 			= dyn_cast<BitCastOperator>(CV)) {
 		Value *O = BCO->getOperand(0);
 		if (Function *F = dyn_cast<Function>(O))
@@ -1369,7 +1369,7 @@ Function *MLTA::getBaseFunction(Value *V) {
 }
 
 // Get all possible targets of the given type
-bool MLTA::getTargetsWithLayerType(size_t TyHash, int Idx, 
+bool MLTA::getTargetsWithLayerType(size_t TyHash, int Idx,
 		FuncSet &FS) {
 
 	// Get the direct funcset in the current layer, which
@@ -1382,7 +1382,7 @@ bool MLTA::getTargetsWithLayerType(size_t TyHash, int Idx,
 	}
 	else {
 		FS = typeIdxFuncsMap[TyHash][Idx];
-		FS.insert(typeIdxFuncsMap[TyHash][-1].begin(), 
+		FS.insert(typeIdxFuncsMap[TyHash][-1].begin(),
 				typeIdxFuncsMap[TyHash][-1].end());
 	}
 
@@ -1390,7 +1390,7 @@ bool MLTA::getTargetsWithLayerType(size_t TyHash, int Idx,
 }
 
 // The API for MLTA: it returns functions for an indirect call
-bool MLTA::findCalleesWithMLTA(CallInst *CI, 
+bool MLTA::findCalleesWithMLTA(CallInst *CI,
 		FuncSet &FS) {
 
 	// Initial set: first-layer results
@@ -1457,12 +1457,12 @@ bool MLTA::findCalleesWithMLTA(CallInst *CI,
 			else {
 
 #ifdef SOUND_MODE
-				if (typeEscapeSet.find(TyIdxHash) 
+				if (typeEscapeSet.find(TyIdxHash)
 						!= typeEscapeSet.end()) {
 
 					break;
 				}
-				if (typeEscapeSet.find(TyIdxHash_1) 
+				if (typeEscapeSet.find(TyIdxHash_1)
 						!= typeEscapeSet.end()) {
 					break;
 				}
@@ -1474,11 +1474,11 @@ bool MLTA::findCalleesWithMLTA(CallInst *CI,
 				// be propagated to the next layer.
 				if (PrevLayerTy) {
 					if ((typeIdxPropMap[typeHash(TyIdx.first)]
-								[TyIdx.second].find(hashidx_c(typeHash(PrevLayerTy), PrevIdx)) 
+								[TyIdx.second].find(hashidx_c(typeHash(PrevLayerTy), PrevIdx))
 								!= typeIdxPropMap[typeHash(TyIdx.first)]
 								[TyIdx.second].end()) ||
 							typeIdxPropMap[typeHash(TyIdx.first)]
-							[-1].find(hashidx_c(typeHash(PrevLayerTy), PrevIdx)) 
+							[-1].find(hashidx_c(typeHash(PrevLayerTy), PrevIdx))
 							!= typeIdxPropMap[typeHash(TyIdx.first)]
 							[-1].end()) {
 						break;
@@ -1558,7 +1558,7 @@ while (!LV.empty()) {
 		else
 			continue;
 	}
-	else if (BitCastOperator *BCO = 
+	else if (BitCastOperator *BCO =
 			dyn_cast<BitCastOperator>(CV)) {
 		int Idx;
 		if (Type *BTy = getBaseType(CV, Idx)) {
@@ -1622,15 +1622,15 @@ bool MLTA::typeConfineInStore(StoreInst *SI) {
 	// Special handling for storing VTable pointers
 	//
 	if (BitCastOperator *BCO = dyn_cast<BitCastOperator>(VO)) {
-		if (GEPOperator *GEP = 
+		if (GEPOperator *GEP =
 				dyn_cast<GEPOperator>(BCO->getOperand(0))) {
-			if (Value *VT = 
+			if (Value *VT =
 					getVTable(GEP->getPointerOperand())) {
 
 				int Idx; Value *NextV;
 				if (Type *BTy = nextLayerBaseType(PO, Idx, NextV)) {
 					FuncSet FS = VTableFuncsMap[VT];
-					typeIdxFuncsMap[typeHash(BTy)][0].insert(FS.begin(), 
+					typeIdxFuncsMap[typeHash(BTy)][0].insert(FS.begin(),
 							FS.end());
 				}
 			}
@@ -1680,14 +1680,14 @@ bool MLTA::typeConfineInStore(StoreInst *SI) {
 		if (Type *VBTy = getBaseType(VO, IdxV)) {
 
 			//typeConfineMap[typeIdxHash(PBTy,
-			//		IdxP)].insert(typeHash(VBTy)); 
+			//		IdxP)].insert(typeHash(VBTy));
 			propagateType(PO, VBTy);
 
 			return true;
 		}
 		else {
 			if (isa<BitCastOperator>(VO) && !isa<CastInst>(VO)) {
-				Value * FV = 
+				Value * FV =
 					dyn_cast<BitCastOperator>(VO)->getOperand(0);
 				if (Function *F = dyn_cast<Function>(FV)) {
 					typeIdxFuncsMap[typeHash(PBTy)][IdxP].insert(F);
@@ -1721,7 +1721,7 @@ bool MLTA::typeConfineInStore(StoreInst *SI) {
 		}
 	}
 
-	for (auto oi = U->op_begin(), oe = U->op_end(); 
+	for (auto oi = U->op_begin(), oe = U->op_end();
 			oi != oe; ++oi) {
 
 		Value *O = *oi;
@@ -1802,7 +1802,7 @@ bool MLTA::typeConfineInStore(StoreInst *SI) {
 		// composite type and discard it
 
 		Value *From = Cast->getOperand(0);
-		Value *To = Cast; 
+		Value *To = Cast;
 
 		//int IdxTo;
 		//Value *NextV;

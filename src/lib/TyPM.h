@@ -12,7 +12,7 @@ class TyPM : public MLTA {
 
 		//
 		// Variables
-		// 
+		//
 
 		//GlobalContext *Ctx;
 		set<CallInst *>CallSet;
@@ -23,7 +23,7 @@ class TyPM : public MLTA {
 
 		//
 		// Structures for type-based dependece analysis
-		// 
+		//
 
 		// Set of target types
 		set<size_t>TTySet;
@@ -84,24 +84,24 @@ class TyPM : public MLTA {
 				set<User *> &CastSet);
 		void findCastsInFunction(Function *, set<User *> &CastSet);
 		void processCasts(set<User *> &CastSet, Module *M);
-		
-		
+
+
 		// Analyze globals and function calls for potential types of
 		// data flows
-		void findTargetTypesInInitializer(GlobalVariable *, Module *, 
+		void findTargetTypesInInitializer(GlobalVariable *, Module *,
 				set<Type *> &TargetTypes);
-		void parseUsesOfGV(GlobalVariable *GV, Value *, 
+		void parseUsesOfGV(GlobalVariable *GV, Value *,
 				Module *, set<Value *> &Visited);
-		bool parseUsesOfValue(Value *V, set<Type *> &ReadTypes, 
+		bool parseUsesOfValue(Value *V, set<Type *> &ReadTypes,
 				set<Type *> &WrittenTypes, Module *M);
-		void findTargetTypesInValue(Value *V, 
+		void findTargetTypesInValue(Value *V,
 				set<Type *> &TargetTypes, Module *M);
 		void parseTargetTypesInCalls(CallInst *CI, Function *CF);
 
 
 		// Maintain the maps
 		// mapping between modules, through calls
-		void addPropagation(Module *ToM, Module *FromM, Type *Ty, 
+		void addPropagation(Module *ToM, Module *FromM, Type *Ty,
 				bool isICall = false);
 		// mapping between module and global, through globals
 		void addModuleToGVType(Type *Ty, Module *M, GlobalVariable *GV);

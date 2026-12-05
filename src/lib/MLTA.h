@@ -23,7 +23,7 @@ class MLTA {
 
 		////////////////////////////////////////////////////////////////
 		// Important data structures for type confinement, propagation,
-		// and escapes. 
+		// and escapes.
 		////////////////////////////////////////////////////////////////
 		DenseMap<size_t, map<int, FuncSet>>typeIdxFuncsMap;
 		map<size_t, map<int, set<hashidx_t>>>typeIdxPropMap;
@@ -60,7 +60,7 @@ class MLTA {
 
 
 
-		// 
+		//
 		// Methods
 		//
 
@@ -75,12 +75,12 @@ class MLTA {
 		Type *getBaseType(Value *V, set<Value *> &Visited);
 		Type *_getPhiBaseType(PHINode *PN, set<Value *> &Visited);
 		Function *getBaseFunction(Value *V);
-		bool nextLayerBaseType(Value *V, list<typeidx_t> &TyList, 
+		bool nextLayerBaseType(Value *V, list<typeidx_t> &TyList,
 				Value * &NextV, set<Value *> &Visited);
-		bool nextLayerBaseTypeWL(Value *V, list<typeidx_t> &TyList, 
+		bool nextLayerBaseTypeWL(Value *V, list<typeidx_t> &TyList,
 				Value * &NextV);
 		bool getGEPLayerTypes(GEPOperator *GEP, list<typeidx_t> &TyList);
-		bool getBaseTypeChain(list<typeidx_t> &Chain, Value *V, 
+		bool getBaseTypeChain(list<typeidx_t> &Chain, Value *V,
 				bool &Complete);
 		bool getDependentTypes(Type *Ty, int Idx, set<hashidx_t> &PropSet);
 
@@ -90,13 +90,13 @@ class MLTA {
 		////////////////////////////////////////////////////////////////
 		void confineTargetFunction(Value *V, Function *F);
 		void intersectFuncSets(FuncSet &FS1, FuncSet &FS2,
-				FuncSet &FS); 
+				FuncSet &FS);
 		bool typeConfineInInitializer(GlobalVariable *GV);
 		bool typeConfineInFunction(Function *F);
 		bool typePropInFunction(Function *F);
 		void collectAliasStructPtr(Function *F);
 
-		// deprecated 
+		// deprecated
 		//bool typeConfineInStore(StoreInst *SI);
 		//bool typePropWithCast(User *Cast);
 		Value *getVTable(Value *V);
@@ -108,7 +108,7 @@ class MLTA {
 		// Use type-based analysis to find targets of indirect calls
 		void findCalleesWithType(CallInst*, FuncSet&);
 		bool findCalleesWithMLTA(CallInst *CI, FuncSet &FS);
-		bool getTargetsWithLayerType(size_t TyHash, int Idx, 
+		bool getTargetsWithLayerType(size_t TyHash, int Idx,
 				FuncSet &FS);
 
 

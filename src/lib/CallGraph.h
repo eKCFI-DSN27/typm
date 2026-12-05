@@ -7,7 +7,7 @@
 #include "Config.h"
 #include <time.h>
 
-class CallGraphPass : 
+class CallGraphPass :
 	public virtual IterativeModulePass, public virtual TyPM {
 
 	private:
@@ -33,7 +33,7 @@ class CallGraphPass :
 		static int AnalysisPhase;
 
 		CallGraphPass(GlobalContext *Ctx_)
-			: IterativeModulePass(Ctx_, "CallGraph"), 
+			: IterativeModulePass(Ctx_, "CallGraph"),
 			TyPM(Ctx_) {
 
 				LoadElementsStructNameMap(Ctx->Modules);
